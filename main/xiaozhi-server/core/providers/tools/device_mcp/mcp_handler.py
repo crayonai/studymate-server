@@ -208,7 +208,7 @@ async def call_mcp_tool(
     mcp_client: MCPClient,
     tool_name: str,
     args: str = "{}",
-    timeout: int = 30,
+    timeout: float = 30,
 ):
     """
     调用指定的工具，并等待响应
@@ -218,10 +218,6 @@ async def call_mcp_tool(
 
     if not mcp_client.has_tool(tool_name):
         raise ValueError(f"工具 {tool_name} 不存在")
-
-    tool_call_id = await mcp_client.get_next_id()
-    result_future = asyncio.Future()
-    await mcp_client.register_call_result_future(tool_call_id, result_future)
 
     # 处理参数
     try:
@@ -274,6 +270,9 @@ async def call_mcp_tool(
         raise e
 
     actual_name = mcp_client.name_mapping.get(tool_name, tool_name)
+    tool_call_id = await mcp_client.get_next_id()
+    result_future = asyncio.get_running_loop().create_future()
+    await mcp_client.register_call_result_future(tool_call_id, result_future)
     payload = {
         "jsonrpc": "2.0",
         "id": tool_call_id,
@@ -282,9 +281,8 @@ async def call_mcp_tool(
     }
 
     logger.bind(tag=TAG).info(f"发送客户端mcp工具调用请求: {actual_name}，参数: {args}")
-    await send_mcp_message(conn, payload)
-
     try:
+        await send_mcp_message(conn, payload)
         # Wait for response or timeout
         raw_result = await asyncio.wait_for(result_future, timeout=timeout)
         logger.bind(tag=TAG).info(
@@ -305,9 +303,7 @@ async def call_mcp_tool(
                     return content[0]["text"]
         # 如果结果不是预期的格式，将其转换为字符串
         return str(raw_result)
-    except asyncio.TimeoutError:
+    except asyncio.TimeoutError as error:
+        raise TimeoutError("工具调用请求超时") from error
+    finally:
         await mcp_client.cleanup_call_result(tool_call_id)
-        raise TimeoutError("工具调用请求超时")
-    except Exception as e:
-        await mcp_client.cleanup_call_result(tool_call_id)
-        raise e

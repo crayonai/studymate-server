@@ -81,6 +81,8 @@ async def get_config_from_api_async(config):
     # 如果服务器没有prompt_template，则从本地配置读取
     if not config_data.get("prompt_template"):
         config_data["prompt_template"] = config.get("prompt_template")
+    if "homework_posture" in config:
+        config_data["homework_posture"] = config["homework_posture"]
     return config_data
 
 

@@ -45,6 +45,7 @@ from core.utils.prompt_manager import PromptManager
 from core.utils.voiceprint_provider import VoiceprintProvider, UNKNOWN_SPEAKER_NAME
 from core.utils.util import get_system_error_response
 from core.utils import textUtils
+from core.handle.homeworkPosture import HomeworkPosture
 
 
 TAG = __name__
@@ -185,6 +186,7 @@ class ConnectionHandler:
                 int(self.config.get("close_connection_no_voice_time", 120)) + 60
         )  # 在原来第一道关闭的基础上加60秒，进行二道关闭
         self.timeout_task = None
+        self.homework_posture = HomeworkPosture(self)
 
         # {"mcp":true} 表示启用MCP功能
         self.features = None
@@ -1558,6 +1560,8 @@ class ConnectionHandler:
     async def close(self, ws=None):
         """资源清理方法"""
         try:
+            await self.homework_posture.stop()
+
             # 清理 VAD 连接资源
             if (
                     hasattr(self, "vad")
@@ -1736,6 +1740,9 @@ class ConnectionHandler:
         """检查连接超时"""
         try:
             while not self.stop_event.is_set():
+                if self.homework_posture.active:
+                    await asyncio.sleep(10)
+                    continue
                 last_activity_time = self.last_activity_time
                 if self.need_bind:
                     last_activity_time = self.first_activity_time

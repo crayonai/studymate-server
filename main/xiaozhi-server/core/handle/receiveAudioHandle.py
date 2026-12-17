@@ -45,11 +45,14 @@ async def startToChat(conn: "ConnectionHandler", text, speaker=None):
     # 检查输入是否是JSON格式（包含说话人信息）
     speaker_name = None
     actual_text = text
+    command_text = text
 
     try:
         # 尝试解析JSON格式的输入
         if text.strip().startswith("{") and text.strip().endswith("}"):
             data = json.loads(text)
+            if isinstance(data, dict) and isinstance(data.get("content"), str):
+                command_text = data["content"]
             if "speaker" in data and "content" in data:
                 speaker_name = data["speaker"]
                 actual_content = data["content"]
@@ -89,6 +92,9 @@ async def startToChat(conn: "ConnectionHandler", text, speaker=None):
     if conn.client_is_speaking and conn.client_listen_mode != "manual":
         await handleAbortMessage(conn)
 
+    if await conn.homework_posture.handle_command(command_text):
+        return
+
     # 首先进行意图分析，使用实际文本内容
     intent_handled = await handle_user_intent(conn, actual_text, speaker=speaker)
 
@@ -108,6 +114,8 @@ async def startToChat(conn: "ConnectionHandler", text, speaker=None):
 async def no_voice_close_connect(conn: "ConnectionHandler", have_voice):
     if have_voice:
         conn.last_activity_time = time.time() * 1000
+        return
+    if conn.homework_posture.active:
         return
     # 只有在已经初始化过时间戳的情况下才进行超时检查
     if conn.last_activity_time > 0.0:

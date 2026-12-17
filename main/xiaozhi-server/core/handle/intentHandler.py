@@ -230,7 +230,7 @@ async def process_intent_result(
         return False
 
 
-def speak_txt(conn: "ConnectionHandler", text):
+def speak_txt(conn: "ConnectionHandler", text, *, add_to_dialogue=True):
     # 记录文本到 sentence_id 映射
     conn.tts.store_tts_text(conn.sentence_id, text)
 
@@ -249,4 +249,5 @@ def speak_txt(conn: "ConnectionHandler", text):
             content_type=ContentType.ACTION,
         )
     )
-    conn.dialogue.put(Message(role="assistant", content=text))
+    if add_to_dialogue:
+        conn.dialogue.put(Message(role="assistant", content=text))
